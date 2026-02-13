@@ -1,0 +1,50 @@
+# ================================
+# FastAPI Enterprise Scaffold
+# Python 3.10+ Required
+# ================================
+
+# Core Framework
+fastapi>=0.100.0,<0.110.0
+uvicorn[standard]>=0.23.0,<0.25.0
+python-multipart>=0.0.6,<0.1.0
+
+# Pydantic v2
+pydantic>=2.0.0,<3.0.0
+pydantic-settings>=2.0.0,<3.0.0
+email-validator>=2.0.0,<3.0.0
+
+# Database - Async SQLAlchemy 2.0
+sqlalchemy[asyncio]>=2.0.0,<2.1.0
+# PostgreSQL 异步驱动（推荐）
+asyncpg>=0.29.0,<0.31.0
+# MySQL 异步驱动（可选）
+aiomysql>=0.2.0,<0.3.0
+alembic>=1.12.0,<1.14.0
+
+# Redis - Async Client
+redis[hiredis]>=5.0.0,<6.0.0
+
+# Security
+PyJWT>=2.8.0,<3.0.0
+cryptography>=41.0.0,<42.0.0
+bcrypt>=4.0.0,<5.0.0
+passlib>=1.7.4,<2.0.0
+
+# Logging
+loguru>=0.7.0,<0.8.0
+
+# Development & Testing
+pytest>=7.4.0,<8.0.0
+pytest-asyncio>=0.21.0,<0.22.0
+pytest-cov>=4.1.0,<5.0.0
+pytest-mock>=3.11.0,<4.0.0
+httpx>=0.24.0,<0.26.0
+
+# Code Quality
+black>=23.7.0,<24.0.0
+isort>=5.12.0,<6.0.0
+flake8>=6.1.0,<7.0.0
+mypy>=1.5.0,<2.0.0
+
+# Utilities
+python-dotenv>=1.0.0,<2.0.0

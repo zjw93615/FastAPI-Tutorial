@@ -1,0 +1,165 @@
+# =============================================================================
+# Docker Compose 配置文件
+# =============================================================================
+# 
+# 用途：
+#   为 FastAPI 企业级脚手架提供本地开发环境的数据库服务
+# 
+# 包含服务：
+#   - PostgreSQL 16：主数据库
+#   - Redis 7：缓存和令牌黑名单存储
+#
+# 使用方法：
+#   1. 复制 .env.example 为 .env 并修改配置
+#   2. 启动服务：docker-compose up -d
+#   3. 停止服务：docker-compose down
+#   4. 查看日志：docker-compose logs -f
+#   5. 重置数据：docker-compose down -v（删除所有数据卷）
+#
+# 环境变量（在 .env 中配置）：
+#   POSTGRES_USER     - PostgreSQL 用户名（默认：fastapi）
+#   POSTGRES_PASSWORD - PostgreSQL 密码（默认：fastapi123）
+#   POSTGRES_DB       - 数据库名（默认：fastapi_db）
+#   POSTGRES_PORT     - 数据库端口（默认：5432）
+#   REDIS_PASSWORD    - Redis 密码（默认：redis123）
+# =============================================================================
+
+version: '3.8'
+
+services:
+  # ===========================================================================
+  # PostgreSQL 数据库服务
+  # ===========================================================================
+  # 
+  # 说明：
+  #   - 使用官方 PostgreSQL 16 Alpine 镜像（体积小、安全）
+  #   - 数据持久化到 Docker Volume，容器重启不丢失数据
+  #   - 配置健康检查，确保数据库就绪后再接受连接
+  #   - 所有敏感配置从 .env 文件读取
+  # ===========================================================================
+  postgres:
+    image: postgres:16-alpine
+    container_name: fastapi-postgres
+    
+    # 环境变量配置（从 .env 文件读取）
+    environment:
+      # 数据库超级用户密码
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fastapi123}
+      # 默认创建的数据库用户名
+      POSTGRES_USER: ${POSTGRES_USER:-fastapi}
+      # 默认创建的数据库名
+      POSTGRES_DB: ${POSTGRES_DB:-fastapi_db}
+      # 设置时区为中国时区
+      TZ: Asia/Shanghai
+      # PostgreSQL 配置：密码认证方式
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+    
+    # 端口映射：主机端口:容器端口
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    
+    # 数据持久化
+    volumes:
+      # 数据库数据文件
+      - postgres_data:/var/lib/postgresql/data
+      # 可选：初始化脚本目录（首次启动时自动执行）
+      # - ./docker/postgres/init:/docker-entrypoint-initdb.d
+    
+    # 健康检查配置
+    healthcheck:
+      # 使用 pg_isready 检查数据库是否就绪
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-fastapi} -d ${POSTGRES_DB:-fastapi_db}"]
+      # 检查间隔
+      interval: 10s
+      # 超时时间
+      timeout: 5s
+      # 最大重试次数
+      retries: 5
+      # 启动后等待时间
+      start_period: 10s
+    
+    # 重启策略：除非手动停止，否则总是重启
+    restart: unless-stopped
+    
+    # 网络配置
+    networks:
+      - fastapi-network
+
+  # ===========================================================================
+  # Redis 缓存服务
+  # ===========================================================================
+  # 
+  # 说明：
+  #   - 使用官方 Redis 7 Alpine 镜像
+  #   - 用于存储 JWT 令牌黑名单和会话缓存
+  #   - 配置 AOF 持久化，确保数据安全
+  #   - 设置最大内存限制，防止内存溢出
+  #   - 密码从 .env 文件读取
+  # ===========================================================================
+  redis:
+    image: redis:7-alpine
+    container_name: fastapi-redis
+    
+    # Redis 启动命令和配置
+    command: >
+      redis-server
+      --appendonly yes
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+      --requirepass ${REDIS_PASSWORD:-redis123}
+    
+    # 环境变量
+    environment:
+      TZ: Asia/Shanghai
+    
+    # 端口映射
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    
+    # 数据持久化
+    volumes:
+      - redis_data:/data
+    
+    # 健康检查配置
+    healthcheck:
+      # 使用 redis-cli ping 检查服务是否正常
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-redis123}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    
+    # 重启策略
+    restart: unless-stopped
+    
+    # 网络配置
+    networks:
+      - fastapi-network
+
+# =============================================================================
+# 数据卷定义
+# =============================================================================
+# 
+# 说明：
+#   使用命名卷（named volumes）管理数据，便于备份和迁移
+#   数据存储在 Docker 管理的目录中，不会因容器删除而丢失
+# =============================================================================
+volumes:
+  # PostgreSQL 数据卷
+  postgres_data:
+    driver: local
+  # Redis 数据卷
+  redis_data:
+    driver: local
+
+# =============================================================================
+# 网络定义
+# =============================================================================
+# 
+# 说明：
+#   创建自定义桥接网络，使容器之间可以通过服务名互相访问
+#   例如：应用容器可以通过 postgres:5432 连接数据库
+# =============================================================================
+networks:
+  fastapi-network:
+    driver: bridge
